@@ -7,4 +7,5 @@ public interface JobApplicationRepository extends JpaRepository<JobApplication, 
     List<JobApplication> findByCompanyContainingIgnoreCaseOrRoleContainingIgnoreCaseOrderByAppliedDateDesc(String company, String role);
     List<JobApplication> findAllByOrderByAppliedDateDesc();
     List<JobApplication> findByStatusOrderByAppliedDateDesc(ApplicationStatus status);
+    long countByStatus(ApplicationStatus status);
 }
