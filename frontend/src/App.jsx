@@ -6,6 +6,7 @@ const statuses = ['APPLIED', 'IN_REVIEW', 'INTERVIEW', 'OFFER', 'REJECTED'];
 
 export default function App() {
   const [items, setItems] = useState([]);
+  const [dashboard, setDashboard] = useState({ TOTAL: 0, APPLIED: 0, IN_REVIEW: 0, INTERVIEW: 0, OFFER: 0, REJECTED: 0 });
   const [form, setForm] = useState(empty);
   const [editing, setEditing] = useState(null);
   const [search, setSearch] = useState('');
@@ -23,9 +24,17 @@ export default function App() {
       setItems(await response.json()); setError('');
     } catch (e) { setError(e.message); }
   }
+  async function loadDashboard() {
+    try {
+      const response = await fetch(API + '/dashboard');
+      if (!response.ok) throw new Error('Could not load dashboard totals.');
+      setDashboard(await response.json());
+    } catch (e) { setError(e.message); }
+  }
   useEffect(() => { const timer = setTimeout(load, 250); return () => clearTimeout(timer); }, [search, filter]);
+  useEffect(() => { loadDashboard(); }, []);
 
-  const counts = useMemo(() => Object.fromEntries(['TOTAL', ...statuses].map(s => [s, items.filter(x => s === 'TOTAL' || x.status === s).length])), [items]);
+  const counts = dashboard;
 
   function change(e) { setForm({ ...form, [e.target.name]: e.target.value }); }
   function reset() { setForm(empty); setEditing(null); }
@@ -36,13 +45,13 @@ export default function App() {
         method: editing ? 'PUT' : 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(form)
       });
       if (!response.ok) { const body = await response.json().catch(() => ({})); throw new Error(body.message || 'Please check the form and try again.'); }
-      reset(); await load();
+      reset(); await Promise.all([load(), loadDashboard()]);
     } catch (e) { setError(e.message); } finally { setBusy(false); }
   }
   function edit(item) { setEditing(item.id); setForm({ company: item.company, role: item.role, location: item.location || '', status: item.status, appliedDate: item.appliedDate, notes: item.notes || '' }); window.scrollTo({ top: 0, behavior: 'smooth' }); }
   async function remove(id) {
     if (!window.confirm('Delete this application?')) return;
-    try { const response = await fetch(API + '/' + id, { method: 'DELETE' }); if (!response.ok) throw new Error('Delete failed.'); await load(); }
+    try { const response = await fetch(API + '/' + id, { method: 'DELETE' }); if (!response.ok) throw new Error('Delete failed.'); await Promise.all([load(), loadDashboard()]); }
     catch (e) { setError(e.message); }
   }
 
