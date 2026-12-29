@@ -121,6 +121,26 @@ class JobTrackApplicationTests {
     }
 
     @Test
+    void rejectsPartialUpdateInsteadOfResettingMissingFields() throws Exception {
+        String created = mvc.perform(post("/api/applications")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(applicationJson("Acme", "Developer", "INTERVIEW")))
+                .andExpect(status().isCreated())
+                .andReturn().getResponse().getContentAsString();
+        long id = mapper.readTree(created).get("id").asLong();
+
+        mvc.perform(put("/api/applications/" + id)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"company\":\"Changed Co\",\"role\":\"Changed Role\"}"))
+                .andExpect(status().isBadRequest());
+
+        mvc.perform(get("/api/applications/" + id))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.company").value("Acme"))
+                .andExpect(jsonPath("$.status").value("INTERVIEW"));
+    }
+
+    @Test
     void rejectsInvalidApplication() throws Exception {
         mvc.perform(post("/api/applications")
                         .contentType(MediaType.APPLICATION_JSON)
