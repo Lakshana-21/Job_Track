@@ -1,28 +1,35 @@
 import { useEffect, useState } from 'react';
 
-const API = 'http://localhost:8080/api/applications';
-const empty = { company: '', role: '', location: '', status: 'APPLIED', appliedDate: new Date().toISOString().slice(0, 10), notes: '' };
+const API = import.meta.env.VITE_API_URL || 'http://localhost:8080/api/applications';
+const todayLocal = () => {
+  const now = new Date();
+  const local = new Date(now.getTime() - now.getTimezoneOffset() * 60000);
+  return local.toISOString().slice(0, 10);
+};
+const createEmptyForm = () => ({ company: '', role: '', location: '', status: 'APPLIED', appliedDate: todayLocal(), notes: '' });
 const statuses = ['APPLIED', 'IN_REVIEW', 'INTERVIEW', 'OFFER', 'REJECTED'];
 
 export default function App() {
   const [items, setItems] = useState([]);
   const [dashboard, setDashboard] = useState({ TOTAL: 0, APPLIED: 0, IN_REVIEW: 0, INTERVIEW: 0, OFFER: 0, REJECTED: 0 });
-  const [form, setForm] = useState(empty);
+  const [form, setForm] = useState(createEmptyForm);
   const [editing, setEditing] = useState(null);
   const [search, setSearch] = useState('');
   const [filter, setFilter] = useState('ALL');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
 
-  async function load() {
+  async function load(signal) {
     try {
       const params = new URLSearchParams();
       if (search.trim()) params.set('search', search.trim());
       if (filter !== 'ALL') params.set('status', filter);
-      const response = await fetch(API + '?' + params.toString());
+      const response = await fetch(API + '?' + params.toString(), { signal });
       if (!response.ok) throw new Error('Could not load applications. Is the backend running?');
       setItems(await response.json()); setError('');
-    } catch (e) { setError(e.message); }
+    } catch (e) {
+      if (e.name !== 'AbortError') setError(e.message);
+    }
   }
   async function loadDashboard() {
     try {
@@ -31,13 +38,17 @@ export default function App() {
       setDashboard(await response.json());
     } catch (e) { setError(e.message); }
   }
-  useEffect(() => { const timer = setTimeout(load, 250); return () => clearTimeout(timer); }, [search, filter]);
+  useEffect(() => {
+    const controller = new AbortController();
+    const timer = setTimeout(() => load(controller.signal), 250);
+    return () => { clearTimeout(timer); controller.abort(); };
+  }, [search, filter]);
   useEffect(() => { loadDashboard(); }, []);
 
   const counts = dashboard;
 
   function change(e) { setForm({ ...form, [e.target.name]: e.target.value }); }
-  function reset() { setForm(empty); setEditing(null); }
+  function reset() { setForm(createEmptyForm()); setEditing(null); }
   async function submit(e) {
     e.preventDefault(); setBusy(true); setError('');
     try {
