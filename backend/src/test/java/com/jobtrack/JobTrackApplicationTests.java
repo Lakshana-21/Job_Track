@@ -15,7 +15,11 @@ import static org.hamcrest.Matchers.hasSize;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
-@SpringBootTest
+@SpringBootTest(properties = {
+        "spring.datasource.url=jdbc:h2:mem:jobtrack-test;DB_CLOSE_DELAY=-1",
+        "spring.datasource.username=sa",
+        "spring.datasource.password="
+})
 @AutoConfigureMockMvc
 class JobTrackApplicationTests {
     @Autowired MockMvc mvc;
@@ -50,6 +54,33 @@ class JobTrackApplicationTests {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$", hasSize(1)))
                 .andExpect(jsonPath("$[0].role").value("Java Developer"));
+    }
+
+    @Test
+    void clientCannotChooseAnExistingIdWhenCreating() throws Exception {
+        String first = mvc.perform(post("/api/applications")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(applicationJson("First Co", "Developer", "APPLIED")))
+                .andExpect(status().isCreated())
+                .andReturn().getResponse().getContentAsString();
+        long firstId = mapper.readTree(first).get("id").asLong();
+
+        String maliciousPayload = mapper.createObjectNode()
+                .put("id", firstId)
+                .put("company", "Second Co")
+                .put("role", "Engineer")
+                .put("status", "APPLIED")
+                .put("appliedDate", "2026-12-29")
+                .toString();
+        mvc.perform(post("/api/applications")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(maliciousPayload))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.id").value(org.hamcrest.Matchers.not(firstId)));
+
+        mvc.perform(get("/api/applications"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$", hasSize(2)));
     }
 
     @Test
@@ -95,5 +126,18 @@ class JobTrackApplicationTests {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"company\":\"\",\"role\":\"\",\"status\":\"APPLIED\",\"appliedDate\":\"2026-12-29\"}"))
                 .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void searchAndStatusFiltersWorkTogether() throws Exception {
+        mvc.perform(post("/api/applications").contentType(MediaType.APPLICATION_JSON)
+                .content(applicationJson("Acme", "Java Developer", "APPLIED"))).andExpect(status().isCreated());
+        mvc.perform(post("/api/applications").contentType(MediaType.APPLICATION_JSON)
+                .content(applicationJson("Globex", "Java Developer", "INTERVIEW"))).andExpect(status().isCreated());
+
+        mvc.perform(get("/api/applications").param("search", "Java").param("status", "INTERVIEW"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$", hasSize(1)))
+                .andExpect(jsonPath("$[0].company").value("Globex"));
     }
 }
