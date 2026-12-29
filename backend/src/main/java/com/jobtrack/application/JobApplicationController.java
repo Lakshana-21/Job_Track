@@ -37,7 +37,6 @@ public class JobApplicationController {
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
     public JobApplication create(@Valid @RequestBody JobApplication application) {
-        application.setStatus(application.getStatus() == null ? ApplicationStatus.APPLIED : application.getStatus());
         return repository.save(application);
     }
 
