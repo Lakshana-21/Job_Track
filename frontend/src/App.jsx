@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useState } from 'react';
 
 const API = 'http://localhost:8080/api/applications';
 const empty = { company: '', role: '', location: '', status: 'APPLIED', appliedDate: new Date().toISOString().slice(0, 10), notes: '' };
