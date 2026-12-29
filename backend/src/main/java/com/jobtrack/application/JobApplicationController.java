@@ -36,20 +36,31 @@ public class JobApplicationController {
 
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
-    public JobApplication create(@Valid @RequestBody JobApplication application) {
-        return repository.save(application);
+    public JobApplication create(@Valid @RequestBody JobApplicationRequest request) {
+        return repository.save(toEntity(request));
     }
 
     @PutMapping("/{id}")
-    public JobApplication update(@PathVariable Long id, @Valid @RequestBody JobApplication input) {
+    public JobApplication update(@PathVariable Long id, @Valid @RequestBody JobApplicationRequest request) {
         JobApplication current = get(id);
-        current.setCompany(input.getCompany());
-        current.setRole(input.getRole());
-        current.setLocation(input.getLocation());
-        current.setStatus(input.getStatus());
-        current.setAppliedDate(input.getAppliedDate());
-        current.setNotes(input.getNotes());
+        current.setCompany(request.company());
+        current.setRole(request.role());
+        current.setLocation(request.location());
+        current.setStatus(request.status());
+        current.setAppliedDate(request.appliedDate());
+        current.setNotes(request.notes());
         return repository.save(current);
+    }
+
+    private JobApplication toEntity(JobApplicationRequest request) {
+        JobApplication application = new JobApplication();
+        application.setCompany(request.company());
+        application.setRole(request.role());
+        application.setLocation(request.location());
+        application.setStatus(request.status());
+        application.setAppliedDate(request.appliedDate());
+        application.setNotes(request.notes());
+        return application;
     }
 
     @DeleteMapping("/{id}")
