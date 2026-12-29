@@ -4,7 +4,7 @@ import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.server.ResponseStatusException;
-import java.util.EnumMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
@@ -62,7 +62,7 @@ public class JobApplicationController {
 
     @GetMapping("/dashboard")
     public Map<String, Long> dashboard() {
-        Map<String, Long> counts = new EnumMap<>(ApplicationStatus.class);
+        Map<String, Long> counts = new LinkedHashMap<>();
         for (ApplicationStatus status : ApplicationStatus.values()) counts.put(status.name(), repository.countByStatus(status));
         counts.put("TOTAL", repository.count());
         return counts;
